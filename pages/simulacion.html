@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulación - SimuVidaTech</title>
+    <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="logo">
+                <h1>🌱 SimuVidaTech</h1>
+            </div>
+            <nav class="nav">
+                <a href="dashboard.html" class="nav-link">Mi Panel</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="simulation-container">
+        <div class="container">
+            <!-- Barra de progreso -->
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressBar"></div>
+            </div>
+
+            <!-- Contenedor de etapa actual -->
+            <div id="stageContainer">
+                <div class="spinner"></div>
+            </div>
+        </div>
+    </section>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/auth.js"></script>
+    <script>
+        checkAuth();
+
+        const token = localStorage.getItem('token');
+        const urlParams = new URLSearchParams(window.location.search);
+        const simulacionId = urlParams.get('id');
+
+        let etapas = [];
+        let currentStageIndex = 0;
+        let decisiones = [];
+
+        // Cargar etapas de la simulación
+        async function loadSimulation() {
+            try {
+                // Primero obtenemos los datos de la simulación
+                const simResponse = await fetch(`${API_URL}/simulaciones/resultado/${simulacionId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const simData = await simResponse.json();
+
+                if (!simResponse.ok) throw new Error(simData.error);
+
+                // Luego obtenemos las etapas del dispositivo
+                const etapasResponse = await fetch(`${API_URL}/etapas/dispositivo/${simData.simulacion.dispositivo_id}`);
+                const etapasData = await etapasResponse.json();
+
+                if (!etapasResponse.ok) throw new Error(etapasData.error);
+
+                etapas = etapasData.etapas;
+                decisiones = simData.decisiones || [];
+
+                // Si ya hay decisiones, empezar desde la siguiente etapa
+                currentStageIndex = decisiones.length;
+
+                if (currentStageIndex >= etapas.length) {
+                    // Ya completó todas las etapas
+                    window.location.href = `resultados.html?id=${simulacionId}`;
+                    return;
+                }
+
+                displayCurrentStage();
+            } catch (error) {
+                alert('Error al cargar simulación: ' + error.message);
+                window.location.href = 'dashboard.html';
+            }
+        }
+
+        function displayCurrentStage() {
+            const stage = etapas[currentStageIndex];
+            const progress = ((currentStageIndex + 1) / etapas.length) * 100;
+
+            document.getElementById('progressBar').style.width = `${progress}%`;
+
+            const decisionesOpciones = getDecisionOptions(stage.nombre);
+
+            const html = `
+                <div class="stage-card">
+                    <h2 class="stage-title">Etapa ${currentStageIndex + 1}: ${stage.nombre}</h2>
+                    <p class="stage-description">${stage.descripcion}</p>
+
+                    <div class="impact-info">
+                        <h4 style="margin-bottom: 0.5rem;">Impacto Base de esta Etapa:</h4>
+                        <div class="impact-row">
+                            <span>💨 Emisiones de CO₂:</span>
+                            <strong>${stage.co2_kg} kg</strong>
+                        </div>
+                        <div class="impact-row">
+                            <span>💧 Consumo de Agua:</span>
+                            <strong>${stage.agua_litros} litros</strong>
+                        </div>
+                        <div class="impact-row">
+                            <span>🗑️ Residuos Generados:</span>
+                            <strong>${stage.residuos_kg} kg</strong>
+                        </div>
+                    </div>
+
+                    <h4 style="margin: 1.5rem 0 1rem 0;">¿Qué decisión tomas?</h4>
+                    <div class="decisions-grid" id="decisionsContainer">
+                        ${decisionesOpciones.map((opcion, index) => `
+                            <div class="decision-option" data-index="${index}" onclick="selectDecision(${index})">
+                                <h5 style="color: var(--primary-color); margin-bottom: 0.5rem;">
+                                    ${opcion.icono} ${opcion.titulo}
+                                </h5>
+                                <p style="margin-bottom: 0.5rem;">${opcion.descripcion}</p>
+                                <p style="font-size: 0.85rem; color: var(--text-light);">
+                                    Impacto: ${opcion.impacto}
+                                </p>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="navigation-buttons">
+                        <button class="btn btn-secondary" onclick="goBack()" ${currentStageIndex === 0 ? 'disabled' : ''}>
+                            ← Anterior
+                        </button>
+                        <button class="btn btn-primary" id="nextBtn" onclick="nextStage()" disabled>
+                            ${currentStageIndex === etapas.length - 1 ? 'Finalizar →' : 'Siguiente →'}
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('stageContainer').innerHTML = html;
+        }
+
+        let selectedDecisionIndex = null;
+
+        function selectDecision(index) {
+            // Remover selección previa
+            document.querySelectorAll('.decision-option').forEach(el => {
+                el.classList.remove('selected');
+            });
+
+            // Añadir selección actual
+            const selected = document.querySelector(`[data-index="${index}"]`);
+            selected.classList.add('selected');
+
+            selectedDecisionIndex = index;
+
+            // Habilitar botón siguiente
+            document.getElementById('nextBtn').disabled = false;
+        }
+
+        async function nextStage() {
+            if (selectedDecisionIndex === null) {
+                alert('Por favor selecciona una decisión');
+                return;
+            }
+
+            const stage = etapas[currentStageIndex];
+            const decisionesOpciones = getDecisionOptions(stage.nombre);
+            const decisionSeleccionada = decisionesOpciones[selectedDecisionIndex];
+
+            // Guardar decisión en el servidor
+            try {
+                const response = await fetch(`${API_URL}/simulaciones/decision`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        simulacion_id: simulacionId,
+                        etapa_id: stage.id,
+                        decision: decisionSeleccionada.titulo,
+                        multiplicador_impacto: decisionSeleccionada.multiplicador
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error);
+                }
+
+                // Si es la última etapa, finalizar simulación
+                if (currentStageIndex === etapas.length - 1) {
+                    await finalizarSimulacion();
+                    return;
+                }
+
+                // Avanzar a la siguiente etapa
+                currentStageIndex++;
+                selectedDecisionIndex = null;
+                displayCurrentStage();
+
+            } catch (error) {
+                alert('Error al guardar decisión: ' + error.message);
+            }
+        }
+
+        async function finalizarSimulacion() {
+            try {
+                const response = await fetch(`${API_URL}/simulaciones/finalizar`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ simulacion_id: simulacionId })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    window.location.href = `resultados.html?id=${simulacionId}`;
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (error) {
+                alert('Error al finalizar simulación: ' + error.message);
+            }
+        }
+
+        function goBack() {
+            if (currentStageIndex > 0) {
+                currentStageIndex--;
+                selectedDecisionIndex = null;
+                displayCurrentStage();
+            }
+        }
+
+        function getDecisionOptions(stageName) {
+            const opciones = {
+                'Extracción de Materias Primas': [
+                    {
+                        icono: '♻️',
+                        titulo: 'Usar Materiales Reciclados',
+                        descripcion: 'Priorizar materiales reciclados reduce significativamente el impacto',
+                        impacto: 'Bajo (-30%)',
+                        multiplicador: 0.7
+                    },
+                    {
+                        icono: '⚠️',
+                        titulo: 'Materiales Nuevos Estándar',
+                        descripcion: 'Extracción convencional de materiales',
+                        impacto: 'Normal (100%)',
+                        multiplicador: 1.0
+                    },
+                    {
+                        icono: '🌍',
+                        titulo: 'Materiales Certificados Sostenibles',
+                        descripcion: 'Materiales de fuentes responsables',
+                        impacto: 'Medio (-20%)',
+                        multiplicador: 0.8
+                    }
+                ],
+                'Fabricación': [
+                    {
+                        icono: '🏭',
+                        titulo: 'Fabricación con Energías Renovables',
+                        descripcion: 'Producción con energía solar/eólica',
+                        impacto: 'Bajo (-40%)',
+                        multiplicador: 0.6
+                    },
+                    {
+                        icono: '⚡',
+                        titulo: 'Fabricación Estándar',
+                        descripcion: 'Proceso convencional de manufactura',
+                        impacto: 'Normal (100%)',
+                        multiplicador: 1.0
+                    },
+                    {
+                        icono: '💨',
+                        titulo: 'Producción Acelerada',
+                        descripcion: 'Mayor consumo energético por rapidez',
+                        impacto: 'Alto (+30%)',
+                        multiplicador: 1.3
+                    }
+                ],
+                'Transporte': [
+                    {
+                        icono: '🚢',
+                        titulo: 'Transporte Marítimo Eficiente',
+                        descripcion: 'Más lento pero menor huella de carbono',
+                        impacto: 'Bajo (-30%)',
+                        multiplicador: 0.7
+                    },
+                    {
+                        icono: '✈️',
+                        titulo: 'Transporte Aéreo',
+                        descripcion: 'Rápido pero mayor emisión de CO₂',
+                        impacto: 'Alto (+50%)',
+                        multiplicador: 1.5
+                    },
+                    {
+                        icono: '🚛',
+                        titulo: 'Transporte Terrestre',
+                        descripcion: 'Método estándar de distribución',
+                        impacto: 'Normal (100%)',
+                        multiplicador: 1.0
+                    }
+                ],
+                'Uso': [
+                    {
+                        icono: '🔋',
+                        titulo: 'Uso Eficiente con Energía Renovable',
+                        descripcion: 'Cargar con energía solar o renovable',
+                        impacto: 'Bajo (-50%)',
+                        multiplicador: 0.5
+                    },
+                    {
+                        icono: '⚡',
+                        titulo: 'Uso Normal',
+                        descripcion: 'Consumo energético estándar',
+                        impacto: 'Normal (100%)',
+                        multiplicador: 1.0
+                    },
+                    {
+                        icono: '🔌',
+                        titulo: 'Uso Intensivo',
+                        descripcion: 'Carga frecuente y uso continuo',
+                        impacto: 'Alto (+40%)',
+                        multiplicador: 1.4
+                    }
+                ],
+                'Fin de Vida': [
+                    {
+                        icono: '♻️',
+                        titulo: 'Reciclar en Centro Autorizado',
+                        descripcion: 'Recuperación de materiales valiosos',
+                        impacto: 'Muy Bajo (-60%)',
+                        multiplicador: 0.4
+                    },
+                    {
+                        icono: '🔧',
+                        titulo: 'Reparar y Reutilizar',
+                        descripcion: 'Extender la vida útil del dispositivo',
+                        impacto: 'Bajo (-70%)',
+                        multiplicador: 0.3
+                    },
+                    {
+                        icono: '🗑️',
+                        titulo: 'Desechar en Basura Común',
+                        descripcion: 'Impacto ambiental muy alto',
+                        impacto: 'Muy Alto (+100%)',
+                        multiplicador: 2.0
+                    },
+                    {
+                        icono: '🎁',
+                        titulo: 'Donar o Vender',
+                        descripcion: 'Darle una segunda vida al dispositivo',
+                        impacto: 'Bajo (-50%)',
+                        multiplicador: 0.5
+                    }
+                ]
+            };
+
+            return opciones[stageName] || [
+                {
+                    icono: '✅',
+                    titulo: 'Opción Sostenible',
+                    descripcion: 'La mejor opción para el ambiente',
+                    impacto: 'Bajo',
+                    multiplicador: 0.7
+                },
+                {
+                    icono: '⚠️',
+                    titulo: 'Opción Estándar',
+                    descripcion: 'Opción convencional',
+                    impacto: 'Normal',
+                    multiplicador: 1.0
+                }
+            ];
+        }
+
+        // Inicializar
+        if (!simulacionId) {
+            alert('No se especificó una simulación');
+            window.location.href = 'dashboard.html';
+        } else {
+            loadSimulation();
+        }
+    </script>
+</body>
+</html>

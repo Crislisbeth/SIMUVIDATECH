@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resultados - SimuVidaTech</title>
+    <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="logo">
+                <h1>🌱 SimuVidaTech</h1>
+            </div>
+            <nav class="nav">
+                <a href="dashboard.html" class="nav-link">Mi Panel</a>
+                <a href="dispositivos.html" class="nav-link">Nueva Simulación</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="results-container">
+        <div class="container">
+            <div id="resultsContent">
+                <div class="spinner"></div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 SimuVidaTech. Todos los derechos reservados.</p>
+        </div>
+    </footer>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/auth.js"></script>
+    <script>
+        checkAuth();
+
+        const token = localStorage.getItem('token');
+        const urlParams = new URLSearchParams(window.location.search);
+        const simulacionId = urlParams.get('id');
+
+        async function loadResults() {
+            try {
+                const response = await fetch(`${API_URL}/simulaciones/resultado/${simulacionId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayResults(data);
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (error) {
+                alert('Error al cargar resultados: ' + error.message);
+                window.location.href = 'dashboard.html';
+            }
+        }
+
+        function displayResults(data) {
+            const { simulacion, resultado, decisiones } = data;
+
+            const nivel = getNivelSostenibilidad(resultado.puntuacion_sostenibilidad);
+
+            const html = `
+                <h1 style="text-align: center; margin-bottom: 2rem;">
+                    🎉 ¡Simulación Completada!
+                </h1>
+
+                <!-- Puntuación -->
+                <div class="score-card">
+                    <div class="score-label">Tu Puntuación de Sostenibilidad</div>
+                    <div class="score-value">${resultado.puntuacion_sostenibilidad}/100</div>
+                    <div style="font-size: 1.3rem; margin-top: 1rem;">
+                        ${nivel.emoji} ${nivel.texto}
+                    </div>
+                </div>
+
+                <!-- Impactos -->
+                <div class="card">
+                    <h3 class="card-title">📊 Impacto Ambiental Total</h3>
+                    <div class="results-grid">
+                        <div class="result-card">
+                            <div class="result-icon">💨</div>
+                            <h4>Emisiones de CO₂</h4>
+                            <p class="result-value">${resultado.co2_total_kg} kg</p>
+                            <p style="font-size: 0.85rem; color: var(--text-light);">
+                                Equivale a ${(resultado.co2_total_kg / 0.411).toFixed(0)} km en auto
+                            </p>
+                        </div>
+                        <div class="result-card">
+                            <div class="result-icon">💧</div>
+                            <h4>Consumo de Agua</h4>
+                            <p class="result-value">${resultado.agua_total_litros} L</p>
+                            <p style="font-size: 0.85rem; color: var(--text-light);">
+                                Equivale a ${(resultado.agua_total_litros / 50).toFixed(0)} duchas
+                            </p>
+                        </div>
+                        <div class="result-card">
+                            <div class="result-icon">🗑️</div>
+                            <h4>Residuos Generados</h4>
+                            <p class="result-value">${resultado.residuos_total_kg} kg</p>
+                            <p style="font-size: 0.85rem; color: var(--text-light);">
+                                ${getWasteCategory(resultado.residuos_total_kg)}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Decisiones Tomadas -->
+                <div class="card">
+                    <h3 class="card-title">✅ Tus Decisiones</h3>
+                    ${decisiones.map((d, index) => `
+                        <div style="padding: 1rem; background: var(--bg-light); border-radius: var(--border-radius); margin-bottom: 0.5rem;">
+                            <strong style="color: var(--primary-color);">
+                                ${index + 1}. ${d.etapa_nombre}
+                            </strong>
+                            <p style="margin: 0.5rem 0 0 0; color: var(--text-dark);">
+                                ${d.decision}
+                            </p>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <!-- Recomendaciones -->
+                <div class="recommendations">
+                    <h3 class="card-title">💡 Recomendaciones Personalizadas</h3>
+                    ${generateRecommendations(resultado, decisiones).map(rec => `
+                        <div class="recommendation-item">
+                            ${rec}
+                        </div>
+                    `).join('')}
+                </div>
+
+                <!-- Botones de Acción -->
+                <div style="display: flex; gap: 1rem; justify-content: center; margin-top: 2rem;">
+                    <button class="btn btn-primary" onclick="downloadPDF()">
+                        📄 Descargar PDF
+                    </button>
+                    <a href="dispositivos.html" class="btn btn-secondary">
+                        🔄 Nueva Simulación
+                    </a>
+                    <a href="dashboard.html" class="btn btn-secondary">
+                        📊 Ver Historial
+                    </a>
+                </div>
+            `;
+
+            document.getElementById('resultsContent').innerHTML = html;
+        }
+
+        function getNivelSostenibilidad(puntuacion) {
+            if (puntuacion >= 80) return { emoji: '🌟', texto: 'Excelente' };
+            if (puntuacion >= 60) return { emoji: '👍', texto: 'Bueno' };
+            if (puntuacion >= 40) return { emoji: '⚠️', texto: 'Regular' };
+            if (puntuacion >= 20) return { emoji: '😟', texto: 'Malo' };
+            return { emoji: '❌', texto: 'Muy Malo' };
+        }
+
+        function getWasteCategory(kg) {
+            if (kg < 2) return 'Nivel bajo de residuos';
+            if (kg < 4) return 'Nivel moderado de residuos';
+            if (kg < 6) return 'Nivel alto de residuos';
+            return 'Nivel muy alto de residuos';
+        }
+
+        function generateRecommendations(resultado, decisiones) {
+            const recomendaciones = [];
+
+            // Analizar CO2
+            if (resultado.co2_total_kg > 80) {
+                recomendaciones.push('🌍 Tu huella de carbono es alta. Considera usar tus dispositivos por más tiempo antes de reemplazarlos.');
+            }
+
+            // Analizar agua
+            if (resultado.agua_total_litros > 800) {
+                recomendaciones.push('💧 El consumo de agua en la fabricación es elevado. Prefiere marcas con procesos de producción sostenibles.');
+            }
+
+            // Analizar residuos
+            if (resultado.residuos_total_kg > 4) {
+                recomendaciones.push('♻️ Generas muchos residuos electrónicos. Recicla tus dispositivos en centros autorizados.');
+            }
+
+            // Analizar decisiones
+            const tieneReciclar = decisiones.some(d => d.decision.toLowerCase().includes('reciclar'));
+            if (!tieneReciclar) {
+                recomendaciones.push('🔄 No elegiste reciclar. El reciclaje reduce significativamente el impacto ambiental.');
+            }
+
+            const tieneReparar = decisiones.some(d => d.decision.toLowerCase().includes('reparar'));
+            if (tieneReparar) {
+                recomendaciones.push('✅ ¡Excelente! Reparar tus dispositivos es una de las mejores decisiones para el planeta.');
+            }
+
+            // Si puntuación es alta
+            if (resultado.puntuacion_sostenibilidad >= 80) {
+                recomendaciones.push('🌟 ¡Felicidades! Tus decisiones fueron muy sostenibles. Sigue así y comparte tu experiencia.');
+            }
+
+            // Si no hay recomendaciones negativas
+            if (recomendaciones.length === 0) {
+                recomendaciones.push('✨ Tus decisiones fueron equilibradas. Sigue aprendiendo sobre sostenibilidad tecnológica.');
+            }
+
+            return recomendaciones;
+        }
+
+        async function downloadPDF() {
+            try {
+                const response = await fetch(`${API_URL}/simulaciones/pdf/${simulacionId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `simulacion_${simulacionId}.pdf`;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                } else {
+                    throw new Error('Error al generar PDF');
+                }
+            } catch (error) {
+                alert('Error al descargar PDF: ' + error.message);
+            }
+        }
+
+        // Inicializar
+        if (!simulacionId) {
+            alert('No se especificó una simulación');
+            window.location.href = 'dashboard.html';
+        } else {
+            loadResults();
+        }
+    </script>
+</body>
+</html>

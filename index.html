@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SimuVidaTech - Simulador de Impacto Ambiental</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="logo">
+                <h1>🌱 SimuVidaTech</h1>
+            </div>
+            <nav class="nav">
+                <a href="index.html" class="nav-link active">Inicio</a>
+                <a href="pages/login.html" class="nav-link" id="loginLink">Iniciar Sesión</a>
+                <a href="pages/registro.html" class="nav-link" id="registerLink">Registrarse</a>
+                <a href="pages/dashboard.html" class="nav-link hidden" id="dashboardLink">Mi Panel</a>
+                <button class="btn-logout hidden" id="logoutBtn">Cerrar Sesión</button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-content">
+                <h2 class="hero-title">Descubre el Impacto Ambiental de tus Dispositivos</h2>
+                <p class="hero-subtitle">
+                    Simula el ciclo de vida completo de tu smartphone, laptop o tablet 
+                    y aprende cómo tus decisiones afectan al planeta
+                </p>
+                <div class="hero-buttons">
+                    <a href="pages/registro.html" class="btn btn-primary">Comenzar Simulación</a>
+                    <a href="#como-funciona" class="btn btn-secondary">¿Cómo Funciona?</a>
+                </div>
+            </div>
+            <div class="hero-image">
+                <div class="phone-mockup">📱</div>
+                <div class="stats-card">
+                    <div class="stat">
+                        <span class="stat-value">53.6M</span>
+                        <span class="stat-label">Toneladas de e-waste en 2019</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Características -->
+    <section class="features" id="como-funciona">
+        <div class="container">
+            <h2 class="section-title">¿Cómo Funciona?</h2>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">1️⃣</div>
+                    <h3>Selecciona tu Dispositivo</h3>
+                    <p>Elige entre smartphones, laptops y tablets populares del mercado</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">2️⃣</div>
+                    <h3>Toma Decisiones</h3>
+                    <p>En cada etapa del ciclo de vida, decide qué hacer: reciclar, reparar o reemplazar</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">3️⃣</div>
+                    <h3>Ve tu Impacto</h3>
+                    <p>Descubre cuánto CO₂, agua y residuos genera tu dispositivo según tus decisiones</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">4️⃣</div>
+                    <h3>Obtén Recomendaciones</h3>
+                    <p>Recibe consejos personalizados y descarga tu reporte en PDF</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Impacto Ambiental -->
+    <section class="impact">
+        <div class="container">
+            <h2 class="section-title">Impacto Ambiental de la Tecnología</h2>
+            <div class="impact-grid">
+                <div class="impact-card">
+                    <div class="impact-icon">💨</div>
+                    <h3>Emisiones de CO₂</h3>
+                    <p class="impact-value">80-100 kg</p>
+                    <p>Por cada smartphone producido</p>
+                </div>
+                <div class="impact-card">
+                    <div class="impact-icon">💧</div>
+                    <h3>Consumo de Agua</h3>
+                    <p class="impact-value">13,000 L</p>
+                    <p>Para fabricar una laptop</p>
+                </div>
+                <div class="impact-card">
+                    <div class="impact-icon">🗑️</div>
+                    <h3>Residuos Electrónicos</h3>
+                    <p class="impact-value">50+ Mt</p>
+                    <p>Generados globalmente al año</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta">
+        <div class="container">
+            <h2>¿Listo para Descubrir tu Impacto?</h2>
+            <p>Únete a SimuVidaTech y toma decisiones más conscientes sobre tecnología</p>
+            <a href="pages/registro.html" class="btn btn-primary btn-large">Crear Cuenta Gratis</a>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 SimuVidaTech. Todos los derechos reservados.</p>
+            <p>Proyecto educativo sobre sostenibilidad tecnológica</p>
+        </div>
+    </footer>
+
+    <script src="js/auth.js"></script>
+    <script>
+        // Actualizar navegación según estado de login
+        document.addEventListener('DOMContentLoaded', () => {
+            const token = localStorage.getItem('token');
+            const loginLink = document.getElementById('loginLink');
+            const registerLink = document.getElementById('registerLink');
+            const dashboardLink = document.getElementById('dashboardLink');
+            const logoutBtn = document.getElementById('logoutBtn');
+
+            if (token) {
+                loginLink.classList.add('hidden');
+                registerLink.classList.add('hidden');
+                dashboardLink.classList.remove('hidden');
+                logoutBtn.classList.remove('hidden');
+            }
+
+            logoutBtn.addEventListener('click', () => {
+                logout();
+                window.location.href = 'index.html';
+            });
+        });
+    </script>
+</body>
+</html>

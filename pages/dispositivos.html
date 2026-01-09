@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seleccionar Dispositivo - SimuVidaTech</title>
+    <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="logo">
+                <h1>🌱 SimuVidaTech</h1>
+            </div>
+            <nav class="nav">
+                <a href="../index.html" class="nav-link">Inicio</a>
+                <a href="dashboard.html" class="nav-link">Mi Panel</a>
+                <a href="dispositivos.html" class="nav-link active">Dispositivos</a>
+                <button class="btn-logout" id="logoutBtn">Cerrar Sesión</button>
+            </nav>
+        </div>
+    </header>
+
+    <section class="dashboard">
+        <div class="container">
+            <div class="dashboard-header">
+                <div>
+                    <h2>Selecciona un Dispositivo</h2>
+                    <p>Elige el dispositivo que deseas simular</p>
+                </div>
+            </div>
+
+            <div id="devicesContainer">
+                <div class="spinner"></div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 SimuVidaTech. Todos los derechos reservados.</p>
+        </div>
+    </footer>
+
+    <script src="../js/api.js"></script>
+    <script src="../js/auth.js"></script>
+    <script>
+        checkAuth();
+
+        const token = localStorage.getItem('token');
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            logout();
+            window.location.href = '../index.html';
+        });
+
+        // Cargar dispositivos
+        async function loadDevices() {
+            try {
+                const response = await fetch(`${API_URL}/dispositivos`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    displayDevices(data.dispositivos);
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (error) {
+                document.getElementById('devicesContainer').innerHTML = `
+                    <p style="text-align: center; color: var(--danger-color);">
+                        Error al cargar dispositivos: ${error.message}
+                    </p>
+                `;
+            }
+        }
+
+        function displayDevices(dispositivos) {
+            const container = document.getElementById('devicesContainer');
+
+            if (dispositivos.length === 0) {
+                container.innerHTML = `
+                    <p style="text-align: center; padding: 3rem;">
+                        No hay dispositivos disponibles
+                    </p>
+                `;
+                return;
+            }
+
+            const iconMap = {
+                'Smartphone': '📱',
+                'Laptop': '💻',
+                'Tablet': '📲',
+                'default': '🖥️'
+            };
+
+            const html = `
+                <div class="devices-grid">
+                    ${dispositivos.map(device => `
+                        <div class="device-card" onclick="selectDevice(${device.id})">
+                            <div class="device-icon">
+                                ${iconMap[device.categoria] || iconMap.default}
+                            </div>
+                            <h3 class="device-name">${device.nombre}</h3>
+                            <p class="device-category">${device.categoria}</p>
+                            <p style="color: var(--text-light); font-size: 0.9rem; margin-top: 0.5rem;">
+                                ${device.descripcion || 'Sin descripción'}
+                            </p>
+                            <p style="color: var(--text-light); font-size: 0.85rem; margin-top: 0.5rem;">
+                                Vida útil: ${device.vida_util_anios} años
+                            </p>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        async function selectDevice(deviceId) {
+            try {
+                // Crear nueva simulación
+                const response = await fetch(`${API_URL}/simulaciones/iniciar`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ dispositivo_id: deviceId })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Redirigir a la simulación
+                    window.location.href = `simulacion.html?id=${data.simulacion.id}`;
+                } else {
+                    alert('Error al iniciar simulación: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error de conexión: ' + error.message);
+            }
+        }
+
+        // Inicializar
+        loadDevices();
+    </script>
+</body>
+</html>
